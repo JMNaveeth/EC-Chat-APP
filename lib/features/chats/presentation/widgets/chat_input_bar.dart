@@ -1,23 +1,21 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
-import 'package:record/record.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/models/chat_message.dart';
+import 'voice_recorder_helper.dart';
 
 /// Chat composer bar with quoted reply banner, typing trigger, attachment
-/// button, text send, and voice note recording (`record`).
+/// button, text send, and voice note recording + live auto-transcription.
 class ChatInputBar extends StatefulWidget {
   const ChatInputBar({
     super.key,
     required this.replyingTo,
     required this.peerName,
     required this.currentUserId,
+    required this.preferredLanguage,
     required this.onCancelReply,
     required this.onTyping,
     required this.onOpenAttachments,
@@ -29,12 +27,17 @@ class ChatInputBar extends StatefulWidget {
   final ChatMessage? replyingTo;
   final String peerName;
   final String currentUserId;
+  final String preferredLanguage;
   final VoidCallback onCancelReply;
   final VoidCallback onTyping;
   final VoidCallback onOpenAttachments;
   final Future<void> Function(String text) onSendText;
-  final Future<void> Function(Uint8List bytes, String? localPath, int durationMs)
-      onSendVoiceNote;
+  final Future<void> Function(
+    Uint8List bytes,
+    String? localPath,
+    int durationMs,
+    String transcript,
+  ) onSendVoiceNote;
   final void Function(String message) onError;
 
   @override
@@ -43,18 +46,19 @@ class ChatInputBar extends StatefulWidget {
 
 class _ChatInputBarState extends State<ChatInputBar> {
   final TextEditingController _textController = TextEditingController();
-  final AudioRecorder _recorder = AudioRecorder();
+  final VoiceRecorderHelper _voiceHelper = VoiceRecorderHelper();
 
   bool _hasText = false;
   bool _isRecording = false;
   Timer? _recordTimer;
   int _elapsedSeconds = 0;
+  String _liveTranscript = '';
 
   @override
   void dispose() {
     _recordTimer?.cancel();
     _textController.dispose();
-    _recorder.dispose();
+    _voiceHelper.dispose();
     super.dispose();
   }
 
@@ -67,33 +71,22 @@ class _ChatInputBarState extends State<ChatInputBar> {
   }
 
   Future<void> _startRecording() async {
-    if (kIsWeb) {
-      widget.onError('Voice recording is supported on mobile/desktop builds.');
-      return;
-    }
     try {
-      final granted = await _recorder.hasPermission();
-      if (!granted) {
-        widget.onError('Microphone permission denied.');
-        return;
-      }
-      final dir = await getTemporaryDirectory();
-      final outPath = p.join(
-        dir.path,
-        'voice_${DateTime.now().millisecondsSinceEpoch}.m4a',
-      );
-      await _recorder.start(
-        const RecordConfig(encoder: AudioEncoder.aacLc),
-        path: outPath,
+      await _voiceHelper.start(
+        preferredLanguage: widget.preferredLanguage,
+        onTranscriptChanged: (partial) {
+          if (mounted) setState(() => _liveTranscript = partial);
+        },
       );
       _elapsedSeconds = 0;
+      _liveTranscript = '';
       _recordTimer?.cancel();
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _elapsedSeconds++);
       });
       setState(() => _isRecording = true);
     } catch (e) {
-      widget.onError('Could not start recording: $e');
+      widget.onError(e.toString());
     }
   }
 
@@ -101,18 +94,24 @@ class _ChatInputBarState extends State<ChatInputBar> {
     _recordTimer?.cancel();
     final durationMs = _elapsedSeconds * 1000;
     try {
-      final path = await _recorder.stop();
+      final recorded = await _voiceHelper.stop(send: send);
       setState(() {
         _isRecording = false;
         _elapsedSeconds = 0;
+        _liveTranscript = '';
       });
-      if (!send || path == null || path.isEmpty) return;
-      final file = File(path);
-      if (!await file.exists()) return;
-      final bytes = await file.readAsBytes();
-      await widget.onSendVoiceNote(bytes, path, durationMs);
+      if (recorded == null) return;
+      await widget.onSendVoiceNote(
+        recorded.bytes,
+        recorded.localPath,
+        durationMs,
+        recorded.transcript,
+      );
     } catch (e) {
-      setState(() => _isRecording = false);
+      setState(() {
+        _isRecording = false;
+        _liveTranscript = '';
+      });
       widget.onError('Recording failed: $e');
     }
   }
@@ -175,6 +174,22 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       onPressed: widget.onCancelReply,
                     ),
                   ],
+                ),
+              ),
+            if (_isRecording && _liveTranscript.isNotEmpty)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: AppColors.indigo.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  _liveTranscript,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
                 ),
               ),
             if (_isRecording)

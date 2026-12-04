@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/env_config.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../domain/models/chat_conversation.dart';
@@ -62,6 +63,8 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
       context,
       message: message,
       isMine: isMine,
+      showSmartAi: EnvConfig.hasGeminiKey &&
+          message.translatableSourceText.trim().isNotEmpty,
     );
     if (result == null || !mounted) return;
 
@@ -86,6 +89,12 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
           await notifier.forwardMessage(message, target.peerId);
           _showSnack('Forwarded to ${target.peerName}');
         }
+      case MessageActionType.smartAiRetranslate:
+        final ok = await notifier.smartAiRetranslate(message);
+        _showSnack(
+          ok ? 'Re-translated with Gemini AI' : 'Smart AI translation unavailable',
+          isError: !ok,
+        );
       case MessageActionType.deleteForMe:
         await notifier.deleteForMe(message);
       case MessageActionType.deleteForEveryone:
@@ -103,8 +112,10 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
   Widget build(BuildContext context) {
     final roomState = ref.watch(chatRoomNotifierProvider(widget.peerId));
     final notifier = ref.read(chatRoomNotifierProvider(widget.peerId).notifier);
-    final currentUserId =
-        ref.watch(authNotifierProvider.select((s) => s.profile?.id)) ?? '';
+    final currentProfile =
+        ref.watch(authNotifierProvider.select((s) => s.profile));
+    final currentUserId = currentProfile?.id ?? '';
+    final preferredLang = currentProfile?.preferredLanguage ?? 'en';
     final listConvos = ref.watch(
       chatListNotifierProvider.select((s) => s.conversations),
     );
@@ -186,6 +197,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
             replyingTo: roomState.replyingTo,
             peerName: peerName,
             currentUserId: currentUserId,
+            preferredLanguage: preferredLang,
             onCancelReply: () => notifier.setReplyingTo(null),
             onTyping: notifier.onInputChanged,
             onOpenAttachments: () => openChatRoomAttachments(
@@ -199,13 +211,18 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
               type: MessageType.text,
               peerName: peerName,
             ),
-            onSendVoiceNote: (bytes, path, durationMs) => notifier.sendMessage(
-              content: '',
+            onSendVoiceNote: (bytes, path, durationMs, transcript) =>
+                notifier.sendMessage(
+              content: transcript,
               type: MessageType.audio,
               peerName: peerName,
               mediaBytes: bytes,
               localPath: path,
-              extraMetadata: {'duration_ms': durationMs},
+              extraMetadata: {
+                'duration_ms': durationMs,
+                if (transcript.isNotEmpty) 'transcript': transcript,
+                'source_lang': preferredLang,
+              },
             ),
             onError: (msg) => _showSnack(msg, isError: true),
           ),

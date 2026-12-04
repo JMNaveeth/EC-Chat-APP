@@ -9,6 +9,7 @@ enum MessageActionType {
   reply,
   copy,
   forward,
+  smartAiRetranslate,
   deleteForMe,
   deleteForEveryone,
 }
@@ -28,6 +29,7 @@ Future<MessageActionResult?> showMessageActionsSheet(
   BuildContext context, {
   required ChatMessage message,
   required bool isMine,
+  bool showSmartAi = false,
 }) {
   return showModalBottomSheet<MessageActionResult>(
     context: context,
@@ -82,6 +84,19 @@ Future<MessageActionResult?> showMessageActionsSheet(
                 const MessageActionResult(action: MessageActionType.forward),
               ),
             ),
+            if (showSmartAi)
+              ListTile(
+                leading: const Icon(
+                  Icons.auto_awesome_rounded,
+                  color: AppColors.cyan,
+                ),
+                title: const Text('Smart AI Re-translate (Gemini)'),
+                onTap: () => Navigator.of(sheetCtx).pop(
+                  const MessageActionResult(
+                    action: MessageActionType.smartAiRetranslate,
+                  ),
+                ),
+              ),
             ListTile(
               leading: const Icon(Icons.delete_outline_rounded),
               title: const Text('Delete for me'),
