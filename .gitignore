@@ -46,3 +46,24 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Environment & secrets (NEVER commit real credentials)
+.env
+.env.*
+!.env.example
+*.env.local
+
+# Signing keys & keystores
+*.keystore
+*.jks
+key.properties
+android/key.properties
+*.p12
+*.mobileprovision
+
+# Build artifacts & native dependency caches
+build/
+android/app/build/
+ios/Pods/
+ios/.symlinks/
+

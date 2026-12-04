@@ -1,5 +1,5 @@
 name: ec_chat
-description: "A new Flutter project."
+description: "EC Communication V2 - Serverless multilingual Flutter messenger and WebRTC video calling app."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -34,6 +34,32 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.1.5
+  supabase_flutter: ^2.18.3
+  flutter_dotenv: ^6.0.2
+  drift: ^2.35.4
+  sqlite3_flutter_libs: ^0.6.0+eol
+  path_provider: ^2.1.6
+  path: ^1.9.1
+  flutter_webrtc: ^1.7.0
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
+  just_audio: ^0.10.6
+  record: ^7.2.0
+  image_picker: ^1.2.4
+  file_picker: ^13.4.1
+  flutter_image_compress: ^2.5.1
+  cached_network_image: ^4.1.1
+  geolocator: ^14.1.2
+  geocoding: ^5.0.1
+  flutter_contacts: ^2.6.0
+  permission_handler: ^13.0.2
+  url_launcher: ^6.3.3
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.0
+  intl: ^0.20.3
+  shimmer: ^4.0.0
 
 dev_dependencies:
   flutter_test:
