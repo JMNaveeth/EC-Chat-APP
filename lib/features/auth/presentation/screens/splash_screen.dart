@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_colors.dart';
-import '../providers/auth_state_provider.dart';
+import '../providers/auth_notifier.dart';
 
 /// Initial splash screen that triggers session bootstrap and hands off via GoRouter.
 class SplashScreen extends ConsumerStatefulWidget {
@@ -18,7 +18,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
     super.initState();
     Future.microtask(() {
       if (mounted) {
-        ref.read(authStateProvider.notifier).bootstrap();
+        ref.read(authNotifierProvider.notifier).bootstrap();
       }
     });
   }

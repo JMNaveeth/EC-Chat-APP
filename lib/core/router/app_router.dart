@@ -2,12 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/presentation/providers/auth_state_provider.dart';
+import '../../features/auth/presentation/providers/auth_notifier.dart';
 import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/profile_screen.dart';
+import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/calls/presentation/screens/calls_screen.dart';
 import '../../features/chats/presentation/screens/chats_screen.dart';
 import '../../features/friends/presentation/screens/friends_screen.dart';
+import '../../features/friends/presentation/screens/requests_screen.dart';
 import '../../features/translation/presentation/screens/translation_screen.dart';
 import '../widgets/home_shell_screen.dart';
 
@@ -15,8 +18,11 @@ import '../widgets/home_shell_screen.dart';
 abstract final class AppRoutes {
   static const String splash = '/splash';
   static const String login = '/login';
+  static const String register = '/register';
+  static const String profile = '/profile';
   static const String chats = '/chats';
   static const String friends = '/friends';
+  static const String friendRequests = '/friends/requests';
   static const String calls = '/calls';
   static const String translation = '/translation';
 }
@@ -28,7 +34,7 @@ class _RouterRefreshNotifier extends ChangeNotifier {
 /// Application-wide GoRouter with Riverpod-driven authentication redirect guard.
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier();
-  ref.listen<AuthStatus>(authStateProvider, (_, _) {
+  ref.listen<AuthStatus>(authStatusProvider, (_, _) {
     refreshNotifier.refresh();
   });
   ref.onDispose(refreshNotifier.dispose);
@@ -37,16 +43,21 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: AppRoutes.splash,
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
-      final authStatus = ref.read(authStateProvider);
+      final authStatus = ref.read(authStatusProvider);
       final location = state.matchedLocation;
 
       switch (authStatus) {
         case AuthStatus.initializing:
           return location == AppRoutes.splash ? null : AppRoutes.splash;
         case AuthStatus.unauthenticated:
-          return location == AppRoutes.login ? null : AppRoutes.login;
+          if (location == AppRoutes.login || location == AppRoutes.register) {
+            return null;
+          }
+          return AppRoutes.login;
         case AuthStatus.authenticated:
-          if (location == AppRoutes.splash || location == AppRoutes.login) {
+          if (location == AppRoutes.splash ||
+              location == AppRoutes.login ||
+              location == AppRoutes.register) {
             return AppRoutes.chats;
           }
           return null;
@@ -60,6 +71,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.profile,
+        builder: (context, state) => const ProfileScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.friendRequests,
+        builder: (context, state) => const RequestsScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {

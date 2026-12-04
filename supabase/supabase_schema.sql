@@ -424,7 +424,7 @@ ON CONFLICT (id) DO UPDATE
   SET name = EXCLUDED.name,
       public = EXCLUDED.public;
 
--- avatars bucket policies (avatars/<auth.uid()>/...)
+-- avatars bucket policies (avatars/<auth.uid()>/... or avatars/profile_images/<auth.uid()>/...)
 DROP POLICY IF EXISTS avatars_select_public ON storage.objects;
 CREATE POLICY avatars_select_public
   ON storage.objects
@@ -439,7 +439,13 @@ CREATE POLICY avatars_insert_owner
   TO authenticated
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'profile_images'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
   );
 
 DROP POLICY IF EXISTS avatars_update_owner ON storage.objects;
@@ -449,11 +455,23 @@ CREATE POLICY avatars_update_owner
   TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'profile_images'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
   )
   WITH CHECK (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'profile_images'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
   );
 
 DROP POLICY IF EXISTS avatars_delete_owner ON storage.objects;
@@ -463,7 +481,13 @@ CREATE POLICY avatars_delete_owner
   TO authenticated
   USING (
     bucket_id = 'avatars'
-    AND (storage.foldername(name))[1] = auth.uid()::text
+    AND (
+      (storage.foldername(name))[1] = auth.uid()::text
+      OR (
+        (storage.foldername(name))[1] = 'profile_images'
+        AND (storage.foldername(name))[2] = auth.uid()::text
+      )
+    )
   );
 
 -- chat_media bucket policies (chat_media/<auth.uid()>/...)

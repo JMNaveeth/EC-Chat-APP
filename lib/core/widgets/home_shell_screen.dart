@@ -1,8 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/auth/presentation/providers/auth_state_provider.dart';
+import '../../features/auth/presentation/providers/auth_notifier.dart';
+import '../router/app_router.dart';
+import '../theme/app_colors.dart';
 
 /// Main authenticated navigation shell hosting the 4 feature tabs.
 class HomeShellScreen extends ConsumerWidget {
@@ -24,6 +27,7 @@ class HomeShellScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final currentIndex = navigationShell.currentIndex;
     final title = _tabTitles[currentIndex.clamp(0, _tabTitles.length - 1)];
+    final profile = ref.watch(authNotifierProvider.select((s) => s.profile));
 
     return Scaffold(
       appBar: AppBar(
@@ -32,13 +36,36 @@ class HomeShellScreen extends ConsumerWidget {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Sign out',
-            onPressed: () {
-              ref.read(authStateProvider.notifier).signOut();
-            },
-            icon: const Icon(Icons.logout_rounded),
-          ),
+          if (profile != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: IconButton(
+                tooltip: 'Profile & Settings',
+                onPressed: () => context.push(AppRoutes.profile),
+                icon: Hero(
+                  tag: 'profile-avatar-${profile.id}',
+                  child: CircleAvatar(
+                    radius: 16,
+                    backgroundColor: AppColors.indigo.withValues(alpha: 0.25),
+                    backgroundImage: profile.profileImageUrl != null &&
+                            profile.profileImageUrl!.isNotEmpty
+                        ? CachedNetworkImageProvider(profile.profileImageUrl!)
+                        : null,
+                    child: profile.profileImageUrl == null ||
+                            profile.profileImageUrl!.isEmpty
+                        ? Text(
+                            profile.initials,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.cyan,
+                            ),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
       body: navigationShell,
