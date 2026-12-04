@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../data/chat_repository.dart';
+import '../../data/message_translation_service.dart';
 import '../../data/typing_channel_service.dart';
 import '../../domain/models/chat_message.dart';
 import 'chat_list_notifier.dart';
@@ -23,12 +24,15 @@ class ChatRoomNotifier extends Notifier<ChatRoomState> {
   TypingSession? _typingSession;
 
   ChatRepository get _repo => ref.read(chatRepositoryProvider);
+  MessageTranslationService get _translator =>
+      ref.read(messageTranslationServiceProvider);
 
   @override
   ChatRoomState build() {
     final repo = ref.read(chatRepositoryProvider);
     final auth = ref.watch(authNotifierProvider);
     final userId = auth.profile?.id;
+    final preferredLang = auth.profile?.preferredLanguage ?? 'en';
 
     ref.onDispose(() {
       final channel = _channel;
@@ -45,19 +49,24 @@ class ChatRoomNotifier extends Notifier<ChatRoomState> {
 
     if (userId == null) return const ChatRoomState();
 
-    Future.microtask(() => _init(userId, auth.isPreviewMode));
+    Future.microtask(() => _init(userId, preferredLang, auth.isPreviewMode));
     return const ChatRoomState(isLoading: true);
   }
 
-  Future<void> _init(String userId, bool isPreviewMode) async {
+  Future<void> _init(
+    String userId,
+    String preferredLang,
+    bool isPreviewMode,
+  ) async {
     final local = await _repo.loadLocalMessages(userId, peerId);
     if (local.isNotEmpty) {
       state = state.copyWith(messages: local, isLoading: false);
     } else if (isPreviewMode) {
       state = state.copyWith(
-        messages: _previewMessages(userId),
+        messages: buildPreviewRoomMessages(userId, peerId),
         isLoading: false,
       );
+      unawaited(_autoTranslateBatch(state.messages, userId, preferredLang));
       return;
     }
 
@@ -81,10 +90,13 @@ class ChatRoomNotifier extends Notifier<ChatRoomState> {
             (msg.senderId == peerId && msg.receiverId == userId);
         if (!belongs) return;
         _upsertInState(msg);
-        if (msg.senderId == peerId && msg.status != MessageStatus.read) {
-          unawaited(
-            _repo.markMessagesAsRead(currentUserId: userId, peerId: peerId),
-          );
+        if (msg.senderId == peerId) {
+          unawaited(_autoTranslateBatch([msg], userId, preferredLang));
+          if (msg.status != MessageStatus.read) {
+            unawaited(
+              _repo.markMessagesAsRead(currentUserId: userId, peerId: peerId),
+            );
+          }
         }
       },
       onDelete: (id) {
@@ -97,6 +109,7 @@ class ChatRoomNotifier extends Notifier<ChatRoomState> {
     try {
       final synced = await _repo.syncRoomMessages(userId, peerId);
       state = state.copyWith(messages: synced, isLoading: false, clearError: true);
+      unawaited(_autoTranslateBatch(synced, userId, preferredLang));
       await _repo.markMessagesAsRead(currentUserId: userId, peerId: peerId);
       unawaited(
         ref.read(chatListNotifierProvider.notifier).markConversationRead(peerId),
@@ -104,6 +117,35 @@ class ChatRoomNotifier extends Notifier<ChatRoomState> {
     } catch (error) {
       state = state.copyWith(isLoading: false, errorMessage: error.toString());
     }
+  }
+
+  Future<void> _autoTranslateBatch(
+    List<ChatMessage> batch,
+    String currentUserId,
+    String targetLang,
+  ) async {
+    for (final msg in batch) {
+      if (msg.senderId == currentUserId) continue;
+      final translated = await _translator.translateAndCache(
+        message: msg,
+        targetLang: targetLang,
+      );
+      if (translated.translatedText != msg.translatedText) {
+        _upsertInState(translated);
+      }
+    }
+  }
+
+  Future<bool> smartAiRetranslate(ChatMessage message) async {
+    final targetLang =
+        ref.read(authNotifierProvider).profile?.preferredLanguage ?? 'en';
+    final updated = await _translator.translateAndCache(
+      message: message,
+      targetLang: targetLang,
+      forceGemini: true,
+    );
+    _upsertInState(updated);
+    return updated.hasTranslation;
   }
 
   void _upsertInState(ChatMessage msg) {
@@ -243,30 +285,6 @@ class ChatRoomNotifier extends Notifier<ChatRoomState> {
     state = state.copyWith(
       messages: state.messages.where((m) => m.id != message.id).toList(),
     );
-  }
-
-  List<ChatMessage> _previewMessages(String userId) {
-    final now = DateTime.now().toUtc();
-    return [
-      ChatMessage(
-        id: 'preview-msg-1',
-        senderId: peerId,
-        receiverId: userId,
-        content: 'Welcome to EC Communication V2!',
-        type: MessageType.text,
-        status: MessageStatus.read,
-        createdAt: now.subtract(const Duration(days: 1, hours: 2)),
-      ),
-      ChatMessage(
-        id: 'preview-msg-2',
-        senderId: userId,
-        receiverId: peerId,
-        content: 'வணக்கம்! Swipe right on me to reply or long-press to react.',
-        type: MessageType.text,
-        status: MessageStatus.read,
-        createdAt: now.subtract(const Duration(minutes: 4)),
-      ),
-    ];
   }
 }
 

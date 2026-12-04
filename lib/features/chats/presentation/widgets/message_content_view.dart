@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/models/chat_message.dart';
+import 'bilingual_text_view.dart';
 import 'fullscreen_image_viewer.dart';
 import 'voice_note_player.dart';
 
@@ -48,11 +49,20 @@ class MessageContentView extends StatelessWidget {
       case MessageType.image:
         return _buildImage(context, theme);
       case MessageType.audio:
-        return VoiceNotePlayer(
-          mediaUrl: message.mediaUrl,
-          localPath: message.localPath,
-          durationMs: message.audioDurationMs,
-          isMine: isMine,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            VoiceNotePlayer(
+              mediaUrl: message.mediaUrl,
+              localPath: message.localPath,
+              durationMs: message.audioDurationMs,
+              isMine: isMine,
+            ),
+            if (message.translatableSourceText.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              BilingualTextView(message: message),
+            ],
+          ],
         );
       case MessageType.file:
         return _buildFileCard(context, theme);
@@ -61,6 +71,7 @@ class MessageContentView extends StatelessWidget {
       case MessageType.contact:
         return _buildContactCard(context, theme);
       case MessageType.text:
+        return BilingualTextView(message: message);
       case MessageType.system:
         return Text(message.content, style: theme.textTheme.bodyMedium);
     }

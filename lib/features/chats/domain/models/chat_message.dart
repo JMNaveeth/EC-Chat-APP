@@ -91,6 +91,19 @@ class ChatMessage {
   String? get locationLabel => metadata['location_label'] as String?;
   String? get contactName => metadata['contact_name'] as String?;
   String? get contactPhone => metadata['contact_phone'] as String?;
+  String? get translatedText => metadata['translated_text'] as String?;
+  String? get sourceLang => metadata['source_lang'] as String?;
+  String? get targetLang => metadata['target_lang'] as String?;
+  String? get translationProvider => metadata['translation_provider'] as String?;
+  String? get transcript => metadata['transcript'] as String?;
+
+  String get translatableSourceText =>
+      type == MessageType.audio ? (transcript ?? content) : content;
+
+  bool get hasTranslation {
+    final t = translatedText?.trim() ?? '';
+    return t.isNotEmpty && t != translatableSourceText.trim();
+  }
 
   Map<String, List<String>> get reactions {
     final raw = metadata['reactions'];

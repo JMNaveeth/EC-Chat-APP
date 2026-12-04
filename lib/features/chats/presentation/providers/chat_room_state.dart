@@ -34,3 +34,28 @@ class ChatRoomState {
     );
   }
 }
+
+/// Sample messages shown in offline preview mode.
+List<ChatMessage> buildPreviewRoomMessages(String userId, String peerId) {
+  final now = DateTime.now().toUtc();
+  return [
+    ChatMessage(
+      id: 'preview-msg-1',
+      senderId: peerId,
+      receiverId: userId,
+      content: 'Welcome to EC Communication V2!',
+      type: MessageType.text,
+      status: MessageStatus.read,
+      createdAt: now.subtract(const Duration(days: 1, hours: 2)),
+    ),
+    ChatMessage(
+      id: 'preview-msg-2',
+      senderId: userId,
+      receiverId: peerId,
+      content: 'வணக்கம்! Swipe right on me to reply or long-press to react.',
+      type: MessageType.text,
+      status: MessageStatus.read,
+      createdAt: now.subtract(const Duration(minutes: 4)),
+    ),
+  ];
+}
