@@ -10,6 +10,7 @@ import '../../../../core/widgets/glass_card.dart';
 import '../../../auth/domain/models/user_profile.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
 import '../../../auth/presentation/widgets/profile_qr_modal.dart';
+import '../../../chats/domain/models/chat_conversation.dart';
 import '../providers/friends_notifier.dart';
 import '../widgets/add_friend_sheet.dart';
 
@@ -138,8 +139,16 @@ class _FriendCard extends StatelessWidget {
     final theme = Theme.of(context);
 
     return GlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => context.push(
+          AppRoutes.chatRoomPath(friend.id),
+          extra: ChatConversation.fromPeer(friend),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
         children: [
           Stack(
             children: [
@@ -208,6 +217,8 @@ class _FriendCard extends StatelessWidget {
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

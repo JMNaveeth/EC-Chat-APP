@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/auth/presentation/providers/auth_notifier.dart';
+import '../../features/chats/presentation/providers/chat_list_notifier.dart';
 
 /// Root lifecycle observer that keeps `profiles.is_online` and `last_seen` synced.
 class AppLifecyclePresenceObserver extends ConsumerStatefulWidget {
@@ -38,6 +39,7 @@ class _AppLifecyclePresenceObserverState
     switch (state) {
       case AppLifecycleState.resumed:
         notifier.updatePresence(isOnline: true);
+        ref.read(chatListNotifierProvider.notifier).retryOutbox();
       case AppLifecycleState.paused:
       case AppLifecycleState.detached:
       case AppLifecycleState.hidden:

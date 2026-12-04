@@ -8,6 +8,8 @@ import '../../features/auth/presentation/screens/profile_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
 import '../../features/calls/presentation/screens/calls_screen.dart';
+import '../../features/chats/domain/models/chat_conversation.dart';
+import '../../features/chats/presentation/screens/chat_room_screen.dart';
 import '../../features/chats/presentation/screens/chats_screen.dart';
 import '../../features/friends/presentation/screens/friends_screen.dart';
 import '../../features/friends/presentation/screens/requests_screen.dart';
@@ -21,6 +23,8 @@ abstract final class AppRoutes {
   static const String register = '/register';
   static const String profile = '/profile';
   static const String chats = '/chats';
+  static const String chatRoom = '/chats/room/:peerId';
+  static String chatRoomPath(String peerId) => '/chats/room/$peerId';
   static const String friends = '/friends';
   static const String friendRequests = '/friends/requests';
   static const String calls = '/calls';
@@ -83,6 +87,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.friendRequests,
         builder: (context, state) => const RequestsScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.chatRoom,
+        builder: (context, state) {
+          final peerId = state.pathParameters['peerId'] ?? '';
+          final extra = state.extra;
+          return ChatRoomScreen(
+            peerId: peerId,
+            initialConversation: extra is ChatConversation ? extra : null,
+          );
+        },
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
