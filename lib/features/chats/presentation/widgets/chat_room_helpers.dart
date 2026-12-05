@@ -15,11 +15,15 @@ class ChatRoomAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.peerName,
     required this.conversation,
     required this.isPeerTyping,
+    this.onVoiceCall,
+    this.onVideoCall,
   });
 
   final String peerName;
   final ChatConversation? conversation;
   final bool isPeerTyping;
+  final VoidCallback? onVoiceCall;
+  final VoidCallback? onVideoCall;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight);
@@ -84,6 +88,20 @@ class ChatRoomAppBar extends StatelessWidget implements PreferredSizeWidget {
           ),
         ],
       ),
+      actions: [
+        if (onVoiceCall != null)
+          IconButton(
+            tooltip: 'Voice call',
+            onPressed: onVoiceCall,
+            icon: const Icon(Icons.call_rounded),
+          ),
+        if (onVideoCall != null)
+          IconButton(
+            tooltip: 'Video call',
+            onPressed: onVideoCall,
+            icon: const Icon(Icons.videocam_rounded),
+          ),
+      ],
     );
   }
 }

@@ -3,10 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/env_config.dart';
+import '../../../../core/router/app_router.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/uuid_v4.dart';
 import '../../../auth/presentation/providers/auth_notifier.dart';
+import '../../../calls/domain/models/call_models.dart';
 import '../../domain/models/chat_conversation.dart';
 import '../../domain/models/chat_message.dart';
 import '../providers/chat_list_notifier.dart';
@@ -16,6 +20,7 @@ import '../widgets/chat_room_helpers.dart';
 import '../widgets/chat_wallpaper_painter.dart';
 import '../widgets/message_actions_sheet.dart';
 import '../widgets/message_bubble.dart';
+import '../widgets/smart_reply_bar.dart';
 
 /// WhatsApp-grade 1:1 chat room with geometric wallpaper, sticky date chip,
 /// live typing/online subtitle, swipe-to-reply, reactions, and cloud media.
@@ -127,7 +132,13 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final messages = roomState.messages;
     final stickyDate = messages.isNotEmpty
-        ? ChatDateChip.formatDayLabel(messages.last.createdAt)
+        ? ChatDateChip.formatDayLabel(messages.first.createdAt)
+        : null;
+    final lastIncoming = messages.isNotEmpty &&
+            messages.last.senderId != currentUserId &&
+            messages.last.translatableSourceText.trim().isNotEmpty
+        ? (messages.last.translatedText ??
+            messages.last.translatableSourceText)
         : null;
 
     return Scaffold(
@@ -135,6 +146,30 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
         peerName: peerName,
         conversation: convo,
         isPeerTyping: roomState.isPeerTyping,
+        onVoiceCall: () => context.push(
+          AppRoutes.call,
+          extra: CallScreenArgs(
+            callId: generateUuidV4(),
+            peerId: widget.peerId,
+            peerName: peerName,
+            peerAvatarUrl: convo?.peerAvatarUrl,
+            peerLanguage: convo?.peerLanguage ?? 'en',
+            callType: CallType.audio,
+            isOutgoing: true,
+          ),
+        ),
+        onVideoCall: () => context.push(
+          AppRoutes.call,
+          extra: CallScreenArgs(
+            callId: generateUuidV4(),
+            peerId: widget.peerId,
+            peerName: peerName,
+            peerAvatarUrl: convo?.peerAvatarUrl,
+            peerLanguage: convo?.peerLanguage ?? 'en',
+            callType: CallType.video,
+            isOutgoing: true,
+          ),
+        ),
       ),
       body: Column(
         children: [
@@ -162,7 +197,7 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                               messages[index - 1].createdAt,
                             )
                           : null;
-                      final showDateChip = index == 0 || currentDay != prevDay;
+                      final showDateChip = index > 0 && currentDay != prevDay;
                       final isMine = msg.senderId == currentUserId;
 
                       return Column(
@@ -191,6 +226,16 @@ class _ChatRoomScreenState extends ConsumerState<ChatRoomScreen> {
                     ),
                   ),
               ],
+            ),
+          ),
+          SmartReplyBar(
+            lastIncomingText: lastIncoming,
+            userLanguage: preferredLang,
+            peerLanguage: convo?.peerLanguage,
+            onSelectReply: (reply) => notifier.sendMessage(
+              content: reply,
+              type: MessageType.text,
+              peerName: peerName,
             ),
           ),
           ChatInputBar(

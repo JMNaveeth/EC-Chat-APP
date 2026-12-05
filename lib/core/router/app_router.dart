@@ -7,12 +7,16 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/profile_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/splash_screen.dart';
+import '../../features/calls/domain/models/call_models.dart';
+import '../../features/calls/presentation/screens/call_screen.dart';
 import '../../features/calls/presentation/screens/calls_screen.dart';
 import '../../features/chats/domain/models/chat_conversation.dart';
 import '../../features/chats/presentation/screens/chat_room_screen.dart';
 import '../../features/chats/presentation/screens/chats_screen.dart';
 import '../../features/friends/presentation/screens/friends_screen.dart';
 import '../../features/friends/presentation/screens/requests_screen.dart';
+import '../../features/groups/domain/models/group_models.dart';
+import '../../features/groups/presentation/screens/group_chat_room_screen.dart';
 import '../../features/translation/presentation/screens/translation_screen.dart';
 import '../widgets/home_shell_screen.dart';
 
@@ -25,9 +29,12 @@ abstract final class AppRoutes {
   static const String chats = '/chats';
   static const String chatRoom = '/chats/room/:peerId';
   static String chatRoomPath(String peerId) => '/chats/room/$peerId';
+  static const String groupRoom = '/chats/group/:groupId';
+  static String groupRoomPath(String groupId) => '/chats/group/$groupId';
   static const String friends = '/friends';
   static const String friendRequests = '/friends/requests';
   static const String calls = '/calls';
+  static const String call = '/call';
   static const String translation = '/translation';
 }
 
@@ -97,6 +104,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             peerId: peerId,
             initialConversation: extra is ChatConversation ? extra : null,
           );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.groupRoom,
+        builder: (context, state) {
+          final groupId = state.pathParameters['groupId'] ?? '';
+          final extra = state.extra;
+          return GroupChatRoomScreen(
+            groupId: groupId,
+            initialGroup: extra is ChatGroup ? extra : null,
+          );
+        },
+      ),
+      GoRoute(
+        path: AppRoutes.call,
+        builder: (context, state) {
+          final args = state.extra as CallScreenArgs;
+          return CallScreen(args: args);
         },
       ),
       StatefulShellRoute.indexedStack(

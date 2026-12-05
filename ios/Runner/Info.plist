@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Ec Chat</string>
+	<string>EC Communication V2</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -22,10 +22,49 @@
 	<string>$(FLUTTER_BUILD_NAME)</string>
 	<key>CFBundleSignature</key>
 	<string>????</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLName</key>
+			<string>io.ecchat.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>io.ecchat.app</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>https</string>
+		<string>http</string>
+		<string>tel</string>
+		<string>mailto</string>
+		<string>comgooglemaps</string>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>EC Communication V2 uses Bluetooth for wireless headset audio during calls.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>EC Communication V2 needs camera access for video calls, photos, and QR friend scanning.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>EC Communication V2 needs contacts access so you can share contact cards in chat.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>EC Communication V2 uses local network access to establish low-latency peer-to-peer WebRTC calls.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>EC Communication V2 uses your location when you choose to share it in a chat.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>EC Communication V2 needs microphone access for voice/video calls, voice notes, and live translation.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>EC Communication V2 saves shared media to your photo library when requested.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>EC Communication V2 needs photo library access to set your avatar and send images.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>EC Communication V2 uses speech recognition for live call subtitles and voice-note transcription.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>
@@ -49,6 +88,13 @@
 	</dict>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+		<string>voip</string>
+		<string>fetch</string>
+		<string>remote-notification</string>
+	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>
 	<key>UIMainStoryboardFile</key>

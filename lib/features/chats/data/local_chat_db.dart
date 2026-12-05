@@ -47,11 +47,12 @@ class LocalChatDb extends GeneratedDatabase {
   Iterable<TableInfo<Table, dynamic>> get allTables => const [];
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (_) => createLocalChatSchema(this),
+        onUpgrade: (_, _, _) => createLocalChatSchema(this),
       );
 
   Future<List<ChatMessage>> getMessagesForPair(

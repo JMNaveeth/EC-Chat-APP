@@ -573,3 +573,189 @@ BEGIN
   END IF;
 END
 $$;
+
+-- ============================================================================
+-- 9. Group Chat with Auto-Translate (groups, group_members, group_messages)
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS public.groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  avatar_url text,
+  created_by uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.group_members (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES public.groups(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  role text NOT NULL DEFAULT 'member' CHECK (role IN ('admin', 'member')),
+  joined_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (group_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.group_messages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  group_id uuid NOT NULL REFERENCES public.groups(id) ON DELETE CASCADE,
+  sender_id uuid NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  content text NOT NULL DEFAULT '',
+  type text NOT NULL DEFAULT 'text'
+    CHECK (type IN ('text', 'image', 'audio', 'file', 'location', 'contact', 'system')),
+  media_url text,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_group_members_user
+  ON public.group_members (user_id);
+
+CREATE INDEX IF NOT EXISTS idx_group_members_group
+  ON public.group_members (group_id);
+
+CREATE INDEX IF NOT EXISTS idx_group_messages_group_time
+  ON public.group_messages (group_id, created_at DESC);
+
+CREATE OR REPLACE FUNCTION public.is_group_member(target_group_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.group_members gm
+    WHERE gm.group_id = target_group_id
+      AND gm.user_id = auth.uid()
+  );
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_group_admin(target_group_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+    FROM public.group_members gm
+    WHERE gm.group_id = target_group_id
+      AND gm.user_id = auth.uid()
+      AND gm.role = 'admin'
+  );
+$$;
+
+ALTER TABLE public.groups ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.group_members ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.group_messages ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS groups_select_member ON public.groups;
+CREATE POLICY groups_select_member
+  ON public.groups
+  FOR SELECT
+  TO authenticated
+  USING (public.is_group_member(id) OR created_by = auth.uid());
+
+DROP POLICY IF EXISTS groups_insert_creator ON public.groups;
+CREATE POLICY groups_insert_creator
+  ON public.groups
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (created_by = auth.uid());
+
+DROP POLICY IF EXISTS groups_update_admin ON public.groups;
+CREATE POLICY groups_update_admin
+  ON public.groups
+  FOR UPDATE
+  TO authenticated
+  USING (public.is_group_admin(id) OR created_by = auth.uid())
+  WITH CHECK (public.is_group_admin(id) OR created_by = auth.uid());
+
+DROP POLICY IF EXISTS groups_delete_admin ON public.groups;
+CREATE POLICY groups_delete_admin
+  ON public.groups
+  FOR DELETE
+  TO authenticated
+  USING (public.is_group_admin(id) OR created_by = auth.uid());
+
+DROP POLICY IF EXISTS group_members_select_member ON public.group_members;
+CREATE POLICY group_members_select_member
+  ON public.group_members
+  FOR SELECT
+  TO authenticated
+  USING (public.is_group_member(group_id));
+
+DROP POLICY IF EXISTS group_members_insert_allowed ON public.group_members;
+CREATE POLICY group_members_insert_allowed
+  ON public.group_members
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    user_id = auth.uid()
+    OR public.is_group_admin(group_id)
+    OR EXISTS (
+      SELECT 1 FROM public.groups g
+      WHERE g.id = group_id AND g.created_by = auth.uid()
+    )
+  );
+
+DROP POLICY IF EXISTS group_members_delete_allowed ON public.group_members;
+CREATE POLICY group_members_delete_allowed
+  ON public.group_members
+  FOR DELETE
+  TO authenticated
+  USING (user_id = auth.uid() OR public.is_group_admin(group_id));
+
+DROP POLICY IF EXISTS group_messages_select_member ON public.group_messages;
+CREATE POLICY group_messages_select_member
+  ON public.group_messages
+  FOR SELECT
+  TO authenticated
+  USING (public.is_group_member(group_id));
+
+DROP POLICY IF EXISTS group_messages_insert_member ON public.group_messages;
+CREATE POLICY group_messages_insert_member
+  ON public.group_messages
+  FOR INSERT
+  TO authenticated
+  WITH CHECK (
+    public.is_group_member(group_id)
+    AND sender_id = auth.uid()
+  );
+
+DROP POLICY IF EXISTS group_messages_update_allowed ON public.group_messages;
+CREATE POLICY group_messages_update_allowed
+  ON public.group_messages
+  FOR UPDATE
+  TO authenticated
+  USING (sender_id = auth.uid() OR public.is_group_admin(group_id))
+  WITH CHECK (sender_id = auth.uid() OR public.is_group_admin(group_id));
+
+DROP POLICY IF EXISTS group_messages_delete_allowed ON public.group_messages;
+CREATE POLICY group_messages_delete_allowed
+  ON public.group_messages
+  FOR DELETE
+  TO authenticated
+  USING (sender_id = auth.uid() OR public.is_group_admin(group_id));
+
+ALTER TABLE public.group_messages REPLICA IDENTITY FULL;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'supabase_realtime') THEN
+    IF NOT EXISTS (
+      SELECT 1
+      FROM pg_publication_tables
+      WHERE pubname = 'supabase_realtime'
+        AND schemaname = 'public'
+        AND tablename = 'group_messages'
+    ) THEN
+      ALTER PUBLICATION supabase_realtime ADD TABLE public.group_messages;
+    END IF;
+  END IF;
+END
+$$;

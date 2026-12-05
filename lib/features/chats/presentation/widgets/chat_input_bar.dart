@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../domain/models/chat_message.dart';
+import 'tanglish_convert_button.dart';
 import 'voice_recorder_helper.dart';
 
 /// Chat composer bar with quoted reply banner, typing trigger, attachment
-/// button, text send, and voice note recording + live auto-transcription.
+/// button, Tanglish → தமிழ் button, text send, and voice note recording.
 class ChatInputBar extends StatefulWidget {
   const ChatInputBar({
     super.key,
@@ -18,7 +19,7 @@ class ChatInputBar extends StatefulWidget {
     required this.preferredLanguage,
     required this.onCancelReply,
     required this.onTyping,
-    required this.onOpenAttachments,
+    this.onOpenAttachments,
     required this.onSendText,
     required this.onSendVoiceNote,
     required this.onError,
@@ -30,7 +31,7 @@ class ChatInputBar extends StatefulWidget {
   final String preferredLanguage;
   final VoidCallback onCancelReply;
   final VoidCallback onTyping;
-  final VoidCallback onOpenAttachments;
+  final VoidCallback? onOpenAttachments;
   final Future<void> Function(String text) onSendText;
   final Future<void> Function(
     Uint8List bytes,
@@ -217,11 +218,12 @@ class _ChatInputBarState extends State<ChatInputBar> {
             else
               Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Attach media, location, or contact',
-                    onPressed: widget.onOpenAttachments,
-                    icon: const Icon(Icons.add_circle_outline_rounded),
-                  ),
+                  if (widget.onOpenAttachments != null)
+                    IconButton(
+                      tooltip: 'Attach media, location, or contact',
+                      onPressed: widget.onOpenAttachments,
+                      icon: const Icon(Icons.add_circle_outline_rounded),
+                    ),
                   Expanded(
                     child: TextField(
                       controller: _textController,
@@ -241,7 +243,17 @@ class _ChatInputBarState extends State<ChatInputBar> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
+                  TanglishConvertButton(
+                    controller: _textController,
+                    onTextUpdated: () {
+                      setState(
+                        () => _hasText = _textController.text.trim().isNotEmpty,
+                      );
+                    },
+                    onFeedback: widget.onError,
+                  ),
+                  const SizedBox(width: 6),
                   if (_hasText)
                     FilledButton(
                       style: FilledButton.styleFrom(

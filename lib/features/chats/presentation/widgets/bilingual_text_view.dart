@@ -8,10 +8,28 @@ import '../../domain/models/chat_message.dart';
 class BilingualTextView extends StatefulWidget {
   const BilingualTextView({
     super.key,
-    required this.message,
-  });
+    required ChatMessage this.message,
+  })  : originalText = null,
+        translatedText = null,
+        sourceLang = null,
+        targetLang = null,
+        isAi = false;
 
-  final ChatMessage message;
+  const BilingualTextView.raw({
+    super.key,
+    required String this.originalText,
+    this.translatedText,
+    this.sourceLang,
+    this.targetLang,
+    this.isAi = false,
+  }) : message = null;
+
+  final ChatMessage? message;
+  final String? originalText;
+  final String? translatedText;
+  final String? sourceLang;
+  final String? targetLang;
+  final bool isAi;
 
   @override
   State<BilingualTextView> createState() => _BilingualTextViewState();
@@ -24,19 +42,27 @@ class _BilingualTextViewState extends State<BilingualTextView> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final msg = widget.message;
+    final originalText =
+        msg != null ? msg.translatableSourceText : (widget.originalText ?? '');
+    final translatedText = msg != null ? msg.translatedText : widget.translatedText;
+    final hasTranslation = translatedText != null &&
+        translatedText.trim().isNotEmpty &&
+        translatedText.trim() != originalText.trim();
 
-    if (!msg.hasTranslation) {
-      return Text(msg.translatableSourceText, style: theme.textTheme.bodyMedium);
+    if (!hasTranslation) {
+      return Text(originalText, style: theme.textTheme.bodyMedium);
     }
 
-    final src = (msg.sourceLang ?? 'auto').toUpperCase();
-    final dst = (msg.targetLang ?? 'en').toUpperCase();
-    final isAi = msg.translationProvider == 'gemini';
+    final src =
+        ((msg != null ? msg.sourceLang : widget.sourceLang) ?? 'auto').toUpperCase();
+    final dst =
+        ((msg != null ? msg.targetLang : widget.targetLang) ?? 'en').toUpperCase();
+    final isAi = msg != null ? msg.translationProvider == 'gemini' : widget.isAi;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(msg.translatedText!, style: theme.textTheme.bodyMedium),
+        Text(translatedText, style: theme.textTheme.bodyMedium),
         const SizedBox(height: 6),
         InkWell(
           borderRadius: BorderRadius.circular(999),
@@ -81,7 +107,7 @@ class _BilingualTextViewState extends State<BilingualTextView> {
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
-              msg.translatableSourceText,
+              originalText,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

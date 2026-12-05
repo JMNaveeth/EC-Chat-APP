@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:just_audio/just_audio.dart';
 
 import '../../../../core/theme/app_colors.dart';
 
-/// Voice note player with stylized waveform bars and `1x / 1.5x / 2x` speed toggle.
+/// Cross-platform voice note player (Android, iOS, Windows, macOS, Linux, Web)
+/// with stylized waveform bars and `1x / 1.5x / 2x` playback speed toggle.
 class VoiceNotePlayer extends StatefulWidget {
   const VoiceNotePlayer({
     super.key,
@@ -34,10 +37,10 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
   late final AudioPlayer _player;
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<Duration>? _posSub;
-  StreamSubscription<Duration?>? _durSub;
+  StreamSubscription<Duration>? _durSub;
 
   bool _isPlaying = false;
-  bool _isLoaded = false;
+  bool _hasStarted = false;
   int _speedIndex = 0;
   Duration _position = Duration.zero;
   Duration _duration = Duration.zero;
@@ -49,20 +52,26 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     if (widget.durationMs != null && widget.durationMs! > 0) {
       _duration = Duration(milliseconds: widget.durationMs!);
     }
-    _stateSub = _player.playerStateStream.listen((state) {
+
+    _stateSub = _player.onPlayerStateChanged.listen((state) {
       if (!mounted) return;
-      final completed = state.processingState == ProcessingState.completed;
-      if (completed) {
-        unawaited(_player.seek(Duration.zero));
-        unawaited(_player.pause());
+      if (state == PlayerState.completed) {
+        setState(() {
+          _isPlaying = false;
+          _hasStarted = false;
+          _position = Duration.zero;
+        });
+      } else {
+        setState(() => _isPlaying = state == PlayerState.playing);
       }
-      setState(() => _isPlaying = state.playing && !completed);
     });
-    _posSub = _player.positionStream.listen((pos) {
+    _posSub = _player.onPositionChanged.listen((pos) {
       if (mounted) setState(() => _position = pos);
     });
-    _durSub = _player.durationStream.listen((dur) {
-      if (mounted && dur != null) setState(() => _duration = dur);
+    _durSub = _player.onDurationChanged.listen((dur) {
+      if (mounted && dur > Duration.zero) {
+        setState(() => _duration = dur);
+      }
     });
   }
 
@@ -75,23 +84,42 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
     super.dispose();
   }
 
+  Source? _resolveSource() {
+    final local = widget.localPath;
+    if (!kIsWeb && local != null && local.isNotEmpty) {
+      if (File(local).existsSync()) {
+        return DeviceFileSource(local);
+      }
+    }
+    final url = widget.mediaUrl;
+    if (url != null && url.isNotEmpty) {
+      return UrlSource(url);
+    }
+    return null;
+  }
+
   Future<void> _togglePlay() async {
     try {
-      if (!_isLoaded) {
-        if (widget.localPath != null && widget.localPath!.isNotEmpty) {
-          await _player.setFilePath(widget.localPath!);
-        } else if (widget.mediaUrl != null && widget.mediaUrl!.isNotEmpty) {
-          await _player.setUrl(widget.mediaUrl!);
-        } else {
-          return;
-        }
-        _isLoaded = true;
-      }
       if (_isPlaying) {
         await _player.pause();
-      } else {
-        await _player.play();
+        return;
       }
+      if (_hasStarted) {
+        await _player.resume();
+        return;
+      }
+      final source = _resolveSource();
+      if (source == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('No playable audio source available.')),
+          );
+        }
+        return;
+      }
+      await _player.play(source);
+      await _player.setPlaybackRate(_speeds[_speedIndex]);
+      _hasStarted = true;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -104,7 +132,9 @@ class _VoiceNotePlayerState extends State<VoiceNotePlayer> {
   Future<void> _cycleSpeed() async {
     final nextIndex = (_speedIndex + 1) % _speeds.length;
     setState(() => _speedIndex = nextIndex);
-    await _player.setSpeed(_speeds[nextIndex]);
+    try {
+      await _player.setPlaybackRate(_speeds[nextIndex]);
+    } catch (_) {}
   }
 
   String _formatDuration(Duration d) {

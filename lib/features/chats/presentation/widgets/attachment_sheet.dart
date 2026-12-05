@@ -8,6 +8,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/utils/platform_capabilities.dart';
 
 /// Attachment callbacks triggered from [showAttachmentSheet].
 class AttachmentCallbacks {
@@ -62,15 +63,16 @@ Future<void> showAttachmentSheet(
                   _pickImage(ImageSource.gallery, callbacks);
                 },
               ),
-              _AttachmentTile(
-                icon: Icons.camera_alt_rounded,
-                label: 'Camera',
-                color: AppColors.rose,
-                onTap: () {
-                  Navigator.of(sheetCtx).pop();
-                  _pickImage(ImageSource.camera, callbacks);
-                },
-              ),
+              if (PlatformCapabilities.supportsCameraCapture)
+                _AttachmentTile(
+                  icon: Icons.camera_alt_rounded,
+                  label: 'Camera',
+                  color: AppColors.rose,
+                  onTap: () {
+                    Navigator.of(sheetCtx).pop();
+                    _pickImage(ImageSource.camera, callbacks);
+                  },
+                ),
               _AttachmentTile(
                 icon: Icons.insert_drive_file_rounded,
                 label: 'Document',
@@ -95,7 +97,7 @@ Future<void> showAttachmentSheet(
                 color: Colors.amber,
                 onTap: () {
                   Navigator.of(sheetCtx).pop();
-                  _pickContact(callbacks);
+                  _pickContact(context, callbacks);
                 },
               ),
             ],
@@ -164,7 +166,14 @@ Future<void> _pickLocation(AttachmentCallbacks cb) async {
   }
 }
 
-Future<void> _pickContact(AttachmentCallbacks cb) async {
+Future<void> _pickContact(
+  BuildContext hostContext,
+  AttachmentCallbacks cb,
+) async {
+  if (!PlatformCapabilities.supportsNativeContactPicker) {
+    await _promptManualContact(hostContext, cb);
+    return;
+  }
   try {
     final status = await FlutterContacts.permissions.request(PermissionType.read);
     if (status != PermissionStatus.granted &&
@@ -184,6 +193,56 @@ Future<void> _pickContact(AttachmentCallbacks cb) async {
     await cb.onContactPicked(name, phone);
   } catch (e) {
     cb.onError('Unable to share contact: $e');
+  }
+}
+
+Future<void> _promptManualContact(
+  BuildContext context,
+  AttachmentCallbacks cb,
+) async {
+  if (!context.mounted) return;
+  final nameCtrl = TextEditingController();
+  final phoneCtrl = TextEditingController();
+  final result = await showDialog<(String, String)>(
+    context: context,
+    builder: (dlgCtx) => AlertDialog(
+      title: const Text('Share Contact'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: nameCtrl,
+            decoration: const InputDecoration(labelText: 'Name'),
+          ),
+          const SizedBox(height: 10),
+          TextField(
+            controller: phoneCtrl,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(labelText: 'Phone Number'),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dlgCtx).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final name = nameCtrl.text.trim();
+            final phone = phoneCtrl.text.trim();
+            if (name.isEmpty || phone.isEmpty) return;
+            Navigator.of(dlgCtx).pop((name, phone));
+          },
+          child: const Text('Share'),
+        ),
+      ],
+    ),
+  );
+  nameCtrl.dispose();
+  phoneCtrl.dispose();
+  if (result != null) {
+    await cb.onContactPicked(result.$1, result.$2);
   }
 }
 
